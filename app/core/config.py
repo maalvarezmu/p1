@@ -10,4 +10,6 @@ class Settings(BaseSettings):
     app_name: str = "Seat Reservation Engine"
     debug: bool = False
 
+    database_url: str = "postgresql+psycopg://seat_user:change_me@localhost:5432/seat_reservation"
+
 settings = Settings()
