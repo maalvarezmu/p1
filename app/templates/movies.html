@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Now Showing{% endblock %}
+
+{% block content %}
+<h1 class="page-title">Now Showing</h1>
+
+{% if movies %}
+<div class="movie-grid">
+    {% for movie in movies %}
+    <article class="movie-card">
+        <div class="poster">
+            {% if movie.poster_path %}
+            <img
+                src="https://image.tmdb.org/t/p/w500{{ movie.poster_path }}"
+                alt="{{ movie.title }}"
+                loading="lazy"
+            >
+            {% else %}
+            <div class="no-poster">{{ movie.title }}</div>
+            {% endif %}
+        </div>
+        <h2 class="title">{{ movie.title }}</h2>
+        {% if movie.runtime_minutes %}
+        <p class="runtime">{{ movie.runtime_minutes }} min</p>
+        {% endif %}
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<p class="empty-state">No movies yet. Run the seed script.</p>
+{% endif %}
+{% endblock %}

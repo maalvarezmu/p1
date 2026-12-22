@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Now Showing{% endblock %}</title>
+    <link rel="icon" type="image/png" href="/static/img/icon.png">
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="inner">
+            <a href="/" class="brand">
+                <img src="/static/img/icon.png" alt="">
+                <span class="wordmark">
+                    <span class="name">Cine<span class="accent">Demo</span></span>
+                    <span class="tagline">Seat Reservation Engine</span>
+                </span>
+            </a>
+            <nav class="site-nav">
+                <a href="/">Now Showing</a>
+                <a href="/docs">API</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>
