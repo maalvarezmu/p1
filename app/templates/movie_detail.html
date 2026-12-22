@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}{{ movie.title }}{% endblock %}
+
+{% block content %}
+{% include "_steps.html" %}
+
+<div class="booking">
+    {# ---- left sidebar: movie info ---- #}
+        <aside class="movie-sidebar">
+        <div class="movie-sidebar__head">
+            <div class="movie-sidebar__poster">
+                {% if movie.poster_path %}
+                <img src="https://image.tmdb.org/t/p/w185{{ movie.poster_path }}" alt="{{ movie.title }}">
+                {% else %}
+                <div class="no-poster">{{ movie.title }}</div>
+                {% endif %}
+            </div>
+
+            <div class="movie-sidebar__headinfo">
+                <h1 class="movie-sidebar__title">{{ movie.title }}</h1>
+
+                <div class="movie-sidebar__meta">
+                    {% if genre_names %}
+                    <div class="tag-list">
+                        {% for g in genre_names %}
+                        <span class="tag">{{ g }}</span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    {% if movie.runtime_minutes %}
+                    <span class="runtime-inline">
+                        &middot; {{ movie.runtime_minutes // 60 }}h {{ movie.runtime_minutes % 60 }}min
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        {% if director_names %}
+        <div class="movie-sidebar__field">
+            <span class="field-label">Director</span>
+            <p>{{ director_names | join(", ") }}</p>
+        </div>
+        {% endif %}
+
+        {% if cast_names %}
+        <div class="movie-sidebar__field">
+            <span class="field-label">Cast</span>
+            <p>{{ cast_names | join(", ") }}</p>
+        </div>
+        {% endif %}
+
+        {% if movie.overview %}
+        <div class="movie-sidebar__field">
+            <span class="field-label">Synopsis</span>
+            <p class="synopsis" data-expandable>{{ movie.overview }}</p>
+            <button class="see-more" type="button" hidden>See more</button>
+        </div>
+        {% endif %}
+    </aside>
+
+
+    {# ---- right panel: dates + showtimes ---- #}
+    <section class="booking-main">
+        {% if available_dates %}
+        <div class="date-carousel">
+            {% for key, dt in available_dates %}
+            <a
+                href="/movies/{{ movie.id }}?date={{ key }}"
+                class="date-chip {% if key == selected_date %}date-chip--active{% endif %}"
+            >
+                <span class="date-chip__dow">{{ dt.strftime("%a") }}</span>
+                <span class="date-chip__day">{{ dt.strftime("%d") }}</span>
+                <span class="date-chip__mon">{{ dt.strftime("%b") }}</span>
+            </a>
+            {% endfor %}
+        </div>
+
+        {% if grouped_showtimes %}
+        {% for room, showtimes in grouped_showtimes.items() %}
+        <div class="room-group">
+            <h3 class="room-group__name">{{ room }} auditorium</h3>
+            <div class="room-group__times">
+                {% for s in showtimes %}
+                <a href="/showtimes/{{ s.id }}" class="time-slot">
+                    <span class="time-slot__hour">{{ s.starts_at.strftime("%H:%M") }}</span>
+                    <span class="time-slot__from">from {{ "{:,.0f}".format(s.price_economy) }} COP</span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p class="empty-state">No showtimes on this day.</p>
+        {% endif %}
+
+        {% else %}
+        <p class="empty-state">No showtimes available for this movie right now.</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

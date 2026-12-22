@@ -8,6 +8,7 @@
 {% if movies %}
 <div class="movie-grid">
     {% for movie in movies %}
+    <a href="/movies/{{ movie.id }}" class="movie-card-link">
     <article class="movie-card">
         <div class="poster">
             {% if movie.poster_path %}
@@ -25,6 +26,7 @@
         <p class="runtime">{{ movie.runtime_minutes }} min</p>
         {% endif %}
     </article>
+    </a>
     {% endfor %}
 </div>
 {% else %}

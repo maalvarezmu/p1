@@ -1,0 +1,12 @@
+{# Reusable progress bar. Expects `active_step` in context: 1, 2 or 3. #}
+<nav class="steps">
+    <div class="step {% if active_step == 1 %}step--active{% elif active_step > 1 %}step--done{% endif %}">
+        <span class="step__label">Showtimes</span>
+    </div>
+    <div class="step {% if active_step == 2 %}step--active{% elif active_step > 2 %}step--done{% endif %}">
+        <span class="step__label">Seats</span>
+    </div>
+    <div class="step {% if active_step == 3 %}step--active{% endif %}">
+        <span class="step__label">Payment</span>
+    </div>
+</nav>
