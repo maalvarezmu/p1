@@ -23,8 +23,10 @@ from app.models import (
     Person,
     Seat,
     Showtime,
+    User,
 )
 
+from app.models.user import UserRole
 from app.services.seating import assign_seats
 
 
@@ -53,6 +55,15 @@ PRICE_JITTER = 5000  # +/- random variation applied to each tier
 
 # how many showtimes each movie gets per day
 SHOWTIMES_PER_MOVIE_PER_DAY = 3
+
+DEMO_USERS = [
+    ("admin@cinedemo.test", "Demo Admin", UserRole.admin),
+    ("customer1@cinedemo.test", "Customer One", UserRole.customer),
+    ("customer2@cinedemo.test", "Customer Two", UserRole.customer),
+    ("customer3@cinedemo.test", "Customer Three", UserRole.customer),
+    ("customer4@cinedemo.test", "Customer Four", UserRole.customer),
+    ("customer5@cinedemo.test", "Customer Five", UserRole.customer),
+]
 
 async def fetch_popular_movies(client: httpx.AsyncClient) -> list[dict]:
     """Fetch one page of popular movies from TMDB."""
@@ -180,6 +191,25 @@ async def seed_movies() -> None:
     print(f"Movies seeded: {inserted} inserted, {skipped} already existed.")
 
 
+async def seed_users() -> None:
+    """Upsert the fixed set of demo users (simulated auth via X-User-Id)."""
+    async with AsyncSessionLocal() as session:
+        inserted, skipped = 0, 0
+        for email, display_name, role in DEMO_USERS:
+            existing = await session.scalar(select(User).where(User.email == email))
+            if existing is not None:
+                skipped += 1
+                continue
+
+            session.add(User(email=email, display_name=display_name, role=role))
+            inserted += 1
+
+        await session.commit()
+
+    print(f"Users seeded: {inserted} inserted, {skipped} already existed.")
+
+
+
 async def seed_auditoriums() -> None:
     """Upsert the fixed set of auditoriums."""
     async with AsyncSessionLocal() as session:
@@ -253,7 +283,7 @@ async def seed_showtimes() -> None:
                         movie_id=movie.id,
                         auditorium_id=auditorium.id,
                         starts_at=starts_at,
-                        sales_open_at=now - timedelta(days=1),
+                        sales_open_at=starts_at - timedelta(days=10),
                         sales_close_at=starts_at,
                         price_economy=price_economy,
                         price_standard=price_standard,
@@ -288,7 +318,7 @@ async def seed_showtimes() -> None:
             movie_id=closed_movie.id,
             auditorium_id=closed_auditorium.id,
             starts_at=closed_start,
-            sales_open_at=now - timedelta(days=5),
+            sales_open_at=closed_start - timedelta(days=10),
             sales_close_at=closed_start,
             price_economy=pe,
             price_standard=ps,
@@ -336,6 +366,7 @@ def _create_seats_for_showtime(
 
 
 async def main() -> None:
+    await seed_users()
     await seed_movies()
     await seed_auditoriums()
     await seed_showtimes()

@@ -1,7 +1,8 @@
 import enum
 from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import DateTime, Enum, ForeignKey, func
+from sqlalchemy import DateTime, Enum, ForeignKey, func, Numeric
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -21,6 +22,9 @@ class Reservation(Base):
     )
     showtime_id: Mapped[int] = mapped_column(
         ForeignKey("showtimes.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    total_amount: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), nullable=False, server_default="0"
     )
     status: Mapped[ReservationStatus] = mapped_column(
         Enum(ReservationStatus, name="reservation_status"),

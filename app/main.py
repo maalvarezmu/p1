@@ -9,6 +9,14 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+import asyncio
+import contextlib
+import logging
+from contextlib import asynccontextmanager
+
+from app.core.database import AsyncSessionLocal
+from app.services.reservation import release_expired_holds
+
 from app.core.config import settings
 from app.core.database import get_session
 from app.models import (
@@ -20,10 +28,46 @@ from app.models import (
     CreditType,
     Seat,
 )
-from app.routers import movies, seats
+from app.routers import movies, seats, reservations
+
+logger = logging.getLogger("hold_sweeper")
+logger.setLevel(logging.INFO)
+if not logger.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(
+        logging.Formatter("%(levelname)s:     %(name)s - %(message)s")
+    )
+    logger.addHandler(handler)
+logger.propagate = False
 
 
-app = FastAPI(title=settings.app_name)
+# how often the background sweeper runs, in seconds
+SWEEP_INTERVAL_SECONDS = 30
+
+async def _sweep_expired_holds_loop() -> None:
+    """Background loop: periodically release expired holds."""
+    while True:
+        try:
+            async with AsyncSessionLocal() as session:
+                freed = await release_expired_holds(session)
+            if freed:
+                logger.info("Released %d expired seat hold(s).", freed)
+        except Exception:  # keep the loop alive even if one pass fails
+            logger.exception("Hold sweeper pass failed.")
+        await asyncio.sleep(SWEEP_INTERVAL_SECONDS)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # start the sweeper when the app boots
+    sweeper = asyncio.create_task(_sweep_expired_holds_loop())
+    yield
+    # cancel it cleanly on shutdown
+    sweeper.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await sweeper
+
+
+app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
@@ -31,6 +75,7 @@ templates = Jinja2Templates(directory="app/templates")
 
 app.include_router(movies.router, prefix="/api")
 app.include_router(seats.router, prefix="/api")
+app.include_router(reservations.router, prefix="/api")
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request, session: AsyncSession = Depends(get_session)):
