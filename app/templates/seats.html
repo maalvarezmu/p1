@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Seats — {{ showtime.movie.title }}{% endblock %}
+
+{% block content %}
+{% include "_steps.html" %}
+
+<a href="/movies/{{ showtime.movie.id }}" class="back-link">&larr; Back to showtimes</a>
+
+<div class="booking">
+    {# ---- left sidebar: light showtime info ---- #}
+    <aside class="movie-sidebar">
+        <div class="movie-sidebar__head">
+            <div class="movie-sidebar__poster">
+                {% if showtime.movie.poster_path %}
+                <img src="https://image.tmdb.org/t/p/w185{{ showtime.movie.poster_path }}" alt="{{ showtime.movie.title }}">
+                {% else %}
+                <div class="no-poster">{{ showtime.movie.title }}</div>
+                {% endif %}
+            </div>
+            <div class="movie-sidebar__headinfo">
+                <h1 class="movie-sidebar__title">{{ showtime.movie.title }}</h1>
+                <p class="movie-sidebar__runtime">
+                    {{ showtime.auditorium.name }} Auditorium<br>
+                    {{ showtime.starts_at.strftime("%a %d %b, %H:%M") }}
+                </p>
+            </div>
+        </div>
+
+        <div class="movie-sidebar__field">
+            <span class="field-label">Prices</span>
+            <ul class="price-list">
+                <li><i class="dot dot--premium"></i> Premium <span>{{ "{:,.0f}".format(showtime.price_premium) }} COP</span></li>
+                <li><i class="dot dot--standard"></i> Standard <span>{{ "{:,.0f}".format(showtime.price_standard) }} COP</span></li>
+                <li><i class="dot dot--economy"></i> Economy <span>{{ "{:,.0f}".format(showtime.price_economy) }} COP</span></li>
+            </ul>
+        </div>
+    </aside>
+
+    {# ---- right: seat map ---- #}
+    <section class="booking-main booking-main--centered">
+        <div class="screen">Screen</div>
+
+        <div class="seat-grid" style="--cols: {{ max_cols }}">
+            {# column numbers header #}
+            <div class="seat-row seat-row--header">
+                <span class="seat-row__label"></span>
+                <div class="seat-row__cells">
+                    {% for n in range(1, max_cols + 1) %}
+                    <span class="col-number">{{ n }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% for row in seat_rows %}
+            <div class="seat-row">
+                <span class="seat-row__label">{{ row[0].row_label }}</span>
+                <div class="seat-row__cells">
+                    {% for seat in row %}
+                    <button
+                        type="button"
+                        class="seat seat--{{ seat.price_tier.value }} {% if seat.status != 'available' %}seat--taken{% endif %}"
+                        data-seat-id="{{ seat.id }}"
+                        data-label="{{ seat.row_label }}{{ seat.seat_number }}"
+                        data-price="{{ seat.price }}"
+                        data-tier="{{ seat.price_tier.value }}"
+                        {% if seat.status != 'available' %}disabled{% endif %}
+                        title="{{ seat.row_label }}{{ seat.seat_number }} — {{ seat.price_tier.value }} — {{ '{:,.0f}'.format(seat.price) }}"
+                    ></button>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+
+        <div class="legend">
+            <span class="legend__item"><i class="seat seat--premium"></i> Premium</span>
+            <span class="legend__item"><i class="seat seat--standard"></i> Standard</span>
+            <span class="legend__item"><i class="seat seat--economy"></i> Economy</span>
+            <span class="legend__item"><i class="seat seat--taken"></i> Taken</span>
+        </div>
+    </section>
+</div>
+{% endblock %}

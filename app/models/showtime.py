@@ -6,6 +6,15 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
 
+from typing import TYPE_CHECKING
+
+from sqlalchemy.orm import relationship
+
+if TYPE_CHECKING:
+    from app.models.auditorium import Auditorium
+    from app.models.movie import Movie
+
+
 class Showtime(Base):
     __tablename__ = "showtimes"
 
@@ -27,3 +36,7 @@ class Showtime(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+    # relationships
+    movie: Mapped["Movie"] = relationship()
+    auditorium: Mapped["Auditorium"] = relationship()

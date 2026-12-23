@@ -4,6 +4,7 @@
 
 {% block content %}
 {% include "_steps.html" %}
+<a href="/" class="back-link">&larr; Back to movies</a>
 
 <div class="booking">
     {# ---- left sidebar: movie info ---- #}
@@ -80,7 +81,7 @@
         {% if grouped_showtimes %}
         {% for room, showtimes in grouped_showtimes.items() %}
         <div class="room-group">
-            <h3 class="room-group__name">{{ room }} auditorium</h3>
+            <h3 class="room-group__name">{{ room }} Auditorium</h3>
             <div class="room-group__times">
                 {% for s in showtimes %}
                 <a href="/showtimes/{{ s.id }}" class="time-slot">

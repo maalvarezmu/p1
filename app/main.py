@@ -11,8 +11,16 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.core.database import get_session
-from app.models import Auditorium, Movie, Showtime, MovieCredit, MovieGenre, CreditType
-from app.routers import movies
+from app.models import (
+    Auditorium, 
+    Movie, 
+    Showtime, 
+    MovieCredit, 
+    MovieGenre, 
+    CreditType,
+    Seat,
+)
+from app.routers import movies, seats
 
 
 app = FastAPI(title=settings.app_name)
@@ -22,6 +30,7 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
 app.include_router(movies.router, prefix="/api")
+app.include_router(seats.router, prefix="/api")
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request, session: AsyncSession = Depends(get_session)):
@@ -109,6 +118,51 @@ async def movie_detail(
             "active_step": 1,
         },
     )
+
+@app.get("/showtimes/{showtime_id}", response_class=HTMLResponse)
+async def showtime_seats(
+    showtime_id: int,
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+):
+    showtime = await session.scalar(
+        select(Showtime)
+        .where(Showtime.id == showtime_id)
+        .options(
+            selectinload(Showtime.movie),
+            selectinload(Showtime.auditorium),
+        )
+    )
+    if showtime is None:
+        raise HTTPException(status_code=404, detail="Showtime not found")
+
+    result = await session.execute(
+        select(Seat)
+        .where(Seat.showtime_id == showtime_id)
+        .order_by(Seat.row_label, Seat.seat_number)
+    )
+    seats = result.scalars().all()
+
+    rows: dict[str, list] = defaultdict(list)
+    for seat in seats:
+        rows[seat.row_label].append(seat)
+    seat_rows = [rows[label] for label in sorted(rows.keys())]
+
+    # widest row, to render the column-number header
+    max_cols = max((len(r) for r in seat_rows), default=0)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="seats.html",
+        context={
+            "showtime": showtime,
+            "seat_rows": seat_rows,
+            "max_cols": max_cols,
+            "active_step": 2,
+        },
+    )
+
+
 
 
 @app.get("/health")

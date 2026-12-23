@@ -21,8 +21,11 @@ from app.models import (
     MovieCredit,
     MovieGenre,
     Person,
+    Seat,
     Showtime,
 )
+
+from app.services.seating import assign_seats
 
 
 TMDB_BASE_URL = "https://api.themoviedb.org/3"
@@ -39,8 +42,8 @@ AUDITORIUMS = [
 ]
 
 # showtime generation
-SHOWTIME_DAYS = 3  # generate showtimes for the next N days
-SHOWTIME_HOURS = [14, 17, 20, 22]  
+SHOWTIME_DAYS = 7  # generate showtimes for the next N days
+SHOWTIME_HOURS = [8, 10, 14, 17, 20, 22]  
 
 # base price per tier in COP; a small random delta is added per showtime
 BASE_PRICE_ECONOMY = 25000
@@ -48,6 +51,8 @@ BASE_PRICE_STANDARD = 35000
 BASE_PRICE_PREMIUM = 50000
 PRICE_JITTER = 5000  # +/- random variation applied to each tier
 
+# how many showtimes each movie gets per day
+SHOWTIMES_PER_MOVIE_PER_DAY = 3
 
 async def fetch_popular_movies(client: httpx.AsyncClient) -> list[dict]:
     """Fetch one page of popular movies from TMDB."""
@@ -204,7 +209,10 @@ def _jittered_price(base: int) -> Decimal:
 
 
 async def seed_showtimes() -> None:
-    """Generate random showtimes for the next few days."""
+    """Generate showtimes so every movie has a few per day.
+
+    Depends on movies and auditoriums already being seeded.
+    """
     async with AsyncSessionLocal() as session:
         movies = (await session.execute(select(Movie))).scalars().all()
         auditoriums = (await session.execute(select(Auditorium))).scalars().all()
@@ -212,11 +220,8 @@ async def seed_showtimes() -> None:
         if not movies or not auditoriums:
             raise RuntimeError("Seed movies and auditoriums before showtimes.")
 
-        # skip if showtimes already exist 
-        existing_count = await session.scalar(
-            select(Showtime).with_only_columns(Showtime.id).limit(1)
-        )
-        if existing_count is not None:
+        existing = await session.scalar(select(Showtime).limit(1))
+        if existing is not None:
             print("Showtimes seeded: 0 inserted, already present.")
             return
 
@@ -224,72 +229,110 @@ async def seed_showtimes() -> None:
         today = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
         created = 0
-        all_slots: list[datetime] = []
         for day in range(SHOWTIME_DAYS):
-            for hour in SHOWTIME_HOURS:
-                all_slots.append(today + timedelta(days=day, hours=hour))
-
-        for starts_at in all_slots:
-            movie = random.choice(movies)
-            auditorium = random.choice(auditoriums)
-
-            prices = sorted(
-                [
-                    _jittered_price(BASE_PRICE_ECONOMY),
-                    _jittered_price(BASE_PRICE_STANDARD),
-                    _jittered_price(BASE_PRICE_PREMIUM),
-                ]
-            )
-            price_economy, price_standard, price_premium = prices
-
-            showtime = Showtime(
-                movie_id=movie.id,
-                auditorium_id=auditorium.id,
-                starts_at=starts_at,
-                sales_open_at=starts_at - timedelta(days=5), 
-                sales_close_at=starts_at + timedelta(minutes=10),
-                price_economy=price_economy,
-                price_standard=price_standard,
-                price_premium=price_premium,
-            )
-            session.add(showtime)
-            created += 1
-
-        # force a couple of showtimes to be already closed, to demo the
-        # "sales window" logic (sales_close_at in the past)
-        closed_slots = [
-            today - timedelta(days=1) + timedelta(hours=20),
-            today - timedelta(days=2) + timedelta(hours=17),
-        ]
-
-        for starts_at in closed_slots:
-            movie = random.choice(movies)
-            auditorium = random.choice(auditoriums)
-            prices = sorted(
-                [
-                    _jittered_price(BASE_PRICE_ECONOMY),
-                    _jittered_price(BASE_PRICE_STANDARD),
-                    _jittered_price(BASE_PRICE_PREMIUM),
-                ]
-            )
-            price_economy, price_standard, price_premium = prices
-            session.add(
-                Showtime(
-                    movie_id=movie.id,
-                    auditorium_id=auditorium.id,
-                    starts_at=starts_at,
-                    sales_open_at=starts_at - timedelta(days=5),
-                    sales_close_at=starts_at + timedelta(minutes=10),
-                    price_economy=price_economy,
-                    price_standard=price_standard,
-                    price_premium=price_premium,
+            for movie in movies:
+                # pick a few distinct time slots for this movie on this day
+                slots = random.sample(
+                    SHOWTIME_HOURS,
+                    k=min(SHOWTIMES_PER_MOVIE_PER_DAY, len(SHOWTIME_HOURS)),
                 )
-            )
-            created += 1
+                for hour in sorted(slots):
+                    starts_at = today + timedelta(days=day, hours=hour)
+                    auditorium = random.choice(auditoriums)
+
+                    prices = sorted(
+                        [
+                            _jittered_price(BASE_PRICE_ECONOMY),
+                            _jittered_price(BASE_PRICE_STANDARD),
+                            _jittered_price(BASE_PRICE_PREMIUM),
+                        ]
+                    )
+                    price_economy, price_standard, price_premium = prices
+
+                    showtime = Showtime(
+                        movie_id=movie.id,
+                        auditorium_id=auditorium.id,
+                        starts_at=starts_at,
+                        sales_open_at=now - timedelta(days=1),
+                        sales_close_at=starts_at,
+                        price_economy=price_economy,
+                        price_standard=price_standard,
+                        price_premium=price_premium,
+                    )
+                    session.add(showtime)
+                    await session.flush()
+
+                    _create_seats_for_showtime(
+                        session,
+                        showtime,
+                        auditorium,
+                        price_premium,
+                        price_standard,
+                        price_economy,
+                    )
+                    created += 1
+
+        # keep one closed showtime to demo the sales-window logic
+        closed_movie = random.choice(movies)
+        closed_auditorium = random.choice(auditoriums)
+        closed_start = today - timedelta(days=1) + timedelta(hours=20)
+        prices = sorted(
+            [
+                _jittered_price(BASE_PRICE_ECONOMY),
+                _jittered_price(BASE_PRICE_STANDARD),
+                _jittered_price(BASE_PRICE_PREMIUM),
+            ]
+        )
+        pe, ps, pp = prices
+        closed = Showtime(
+            movie_id=closed_movie.id,
+            auditorium_id=closed_auditorium.id,
+            starts_at=closed_start,
+            sales_open_at=now - timedelta(days=5),
+            sales_close_at=closed_start,
+            price_economy=pe,
+            price_standard=ps,
+            price_premium=pp,
+        )
+        session.add(closed)
+        await session.flush()
+        _create_seats_for_showtime(session, closed, closed_auditorium, pp, ps, pe)
+        created += 1
 
         await session.commit()
 
     print(f"Showtimes seeded: {created} inserted.")
+
+
+# map each tier to the matching showtime price
+def _price_for_tier(tier, price_premium, price_standard, price_economy):
+    from app.models import SeatTier
+
+    return {
+        SeatTier.premium: price_premium,
+        SeatTier.standard: price_standard,
+        SeatTier.economy: price_economy,
+    }[tier]
+
+
+def _create_seats_for_showtime(
+    session, showtime, auditorium, price_premium, price_standard, price_economy
+) -> None:
+    """Generate the seat grid for a showtime using the seating algorithm."""
+    positions = assign_seats(auditorium.rows, auditorium.columns)
+    for pos in positions:
+        session.add(
+            Seat(
+                showtime_id=showtime.id,
+                row_label=pos.row_label,
+                seat_number=pos.seat_number,
+                status="available",
+                price_tier=pos.tier,
+                price=_price_for_tier(
+                    pos.tier, price_premium, price_standard, price_economy
+                ),
+            )
+        )
 
 
 async def main() -> None:
