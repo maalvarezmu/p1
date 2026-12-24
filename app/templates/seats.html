@@ -5,6 +5,16 @@
 {% block content %}
 {% include "_steps.html" %}
 
+{% if unavailable_seats %}
+<div class="notice notice--error">
+    Some seats were just taken. Please pick again.
+</div>
+{% endif %}
+
+{% if cancelled %}
+<div class="notice notice--info">Payment cancelled. Your seats were released.</div>
+{% endif %}
+
 <a href="/movies/{{ showtime.movie.id }}" class="back-link">&larr; Back to showtimes</a>
 
 <div class="booking">
@@ -41,7 +51,7 @@
     <section class="booking-main booking-main--centered">
         <div class="screen">Screen</div>
 
-        <div class="seat-grid" style="--cols: {{ max_cols }}">
+        <div class="seat-grid" data-showtime-id="{{ showtime.id }}" style="--cols: {{ max_cols }}">
             {# column numbers header #}
             <div class="seat-row seat-row--header">
                 <span class="seat-row__label"></span>
@@ -81,5 +91,15 @@
             <span class="legend__item"><i class="seat seat--taken"></i> Taken</span>
         </div>
     </section>
+    <div class="selection-bar">
+        <div class="selection-bar__info">
+            <span class="selection-bar__count">0</span> seat(s)
+            &middot; <span class="selection-bar__total">0</span> COP
+        </div>
+        <button type="button" class="selection-bar__continue btn" disabled>
+            Continue to summary &rarr;
+        </button>
+    </div>
 </div>
+<script src="/static/js/seats.js" defer></script>
 {% endblock %}

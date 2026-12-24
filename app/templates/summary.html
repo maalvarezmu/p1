@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Summary — {{ showtime.movie.title }}{% endblock %}
+
+{% block content %}
+{% include "_steps.html" %}
+
+<a href="/showtimes/{{ showtime.id }}" class="back-link">&larr; Back to seats</a>
+
+<div class="booking">
+    {# ---- left sidebar: same as the seat map ---- #}
+    <aside class="movie-sidebar">
+        <div class="movie-sidebar__head">
+            <div class="movie-sidebar__poster">
+                {% if showtime.movie.poster_path %}
+                <img src="https://image.tmdb.org/t/p/w185{{ showtime.movie.poster_path }}" alt="{{ showtime.movie.title }}">
+                {% else %}
+                <div class="no-poster">{{ showtime.movie.title }}</div>
+                {% endif %}
+            </div>
+            <div class="movie-sidebar__headinfo">
+                <h1 class="movie-sidebar__title">{{ showtime.movie.title }}</h1>
+                <p class="movie-sidebar__runtime">
+                    {{ showtime.auditorium.name }} Auditorium<br>
+                    {{ showtime.starts_at.strftime("%a %d %b, %H:%M") }}
+                </p>
+            </div>
+        </div>
+    </aside>
+
+    {# ---- right: order summary ---- #}
+    <section class="booking-main">
+        <h2 class="summary__heading">Your selection</h2>
+
+        <ul class="summary-list">
+            {% for seat in chosen_seats %}
+            <li class="summary-row">
+                <span class="summary-row__seat">
+                    <i class="dot dot--{{ seat.price_tier.value }}"></i>
+                    {{ seat.row_label }}{{ seat.seat_number }}
+                    <span class="summary-row__tier">{{ seat.price_tier.value }}</span>
+                </span>
+                <span class="summary-row__price">{{ "{:,.0f}".format(seat.price) }} COP</span>
+            </li>
+            {% endfor %}
+        </ul>
+
+        <div class="summary-total">
+            <span>Total</span>
+            <strong>{{ "{:,.0f}".format(total) }} COP</strong>
+        </div>
+
+        <div class="summary-actions">
+            <a href="/showtimes/{{ showtime.id }}" class="btn btn--ghost">&larr; Change seats</a>
+            <button
+                type="button"
+                class="btn summary__pay"
+                data-showtime-id="{{ showtime.id }}"
+                data-seat-ids="{{ seat_ids_csv }}"
+            >
+                Continue to payment &rarr;
+            </button>
+        </div>
+
+        <p class="summary__note" hidden></p>
+    </section>
+</div>
+
+<script src="/static/js/summary.js" defer></script>
+{% endblock %}

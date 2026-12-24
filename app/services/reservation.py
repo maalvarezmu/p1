@@ -25,7 +25,7 @@ from app.models import (
 )
 
 # How long a hold lasts before it can be reclaimed
-HOLD_DURATION = timedelta(minutes=10)
+HOLD_DURATION = timedelta(minutes=1)
 
 
 class SeatsUnavailable(Exception):

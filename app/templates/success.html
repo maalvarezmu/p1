@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Confirmed — {{ showtime.movie.title }}{% endblock %}
+
+{% block content %}
+<div class="success">
+    <div class="success__check">&#10003;</div>
+    <h1 class="success__title">Payment successful</h1>
+    <p class="success__sub">Order #{{ order_id }} &middot; Reservation #{{ reservation.id }}</p>
+
+    <div class="success__card">
+        <div class="success__movie">
+            <strong>{{ showtime.movie.title }}</strong><br>
+            {{ showtime.auditorium.name }} Auditorium &middot;
+            {{ showtime.starts_at.strftime("%a %d %b, %H:%M") }}
+        </div>
+
+        <ul class="summary-list">
+            {% for seat in chosen_seats %}
+            <li class="summary-row">
+                <span class="summary-row__seat">
+                    <i class="dot dot--{{ seat.price_tier.value }}"></i>
+                    {{ seat.row_label }}{{ seat.seat_number }}
+                </span>
+                <span class="summary-row__price">{{ "{:,.0f}".format(seat.price) }} COP</span>
+            </li>
+            {% endfor %}
+        </ul>
+
+        <div class="summary-total">
+            <span>Total paid</span>
+            <strong>{{ "{:,.0f}".format(total) }} COP</strong>
+        </div>
+    </div>
+
+    <a href="/" class="btn">Back to Now Showing</a>
+</div>
+{% endblock %}

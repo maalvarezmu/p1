@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
 from collections import defaultdict
+from decimal import Decimal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select, text
@@ -15,7 +16,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from app.core.database import AsyncSessionLocal
-from app.services.reservation import release_expired_holds
+from app.services.reservation import get_reservation_detail, release_expired_holds
 
 from app.core.config import settings
 from app.core.database import get_session
@@ -27,6 +28,7 @@ from app.models import (
     MovieGenre, 
     CreditType,
     Seat,
+    ReservationStatus,
 )
 from app.routers import movies, seats, reservations
 
@@ -169,6 +171,8 @@ async def movie_detail(
 async def showtime_seats(
     showtime_id: int,
     request: Request,
+    unavailable: str = "",
+    cancelled: str = "",
     session: AsyncSession = Depends(get_session),
 ):
     showtime = await session.scalar(
@@ -204,11 +208,138 @@ async def showtime_seats(
             "showtime": showtime,
             "seat_rows": seat_rows,
             "max_cols": max_cols,
+            "unavailable_seats": unavailable,
+            "cancelled": cancelled,
             "active_step": 2,
         },
     )
 
 
+@app.get("/showtimes/{showtime_id}/summary", response_class=HTMLResponse)
+async def showtime_summary(
+    showtime_id: int,
+    request: Request,
+    seats: str = "",
+    session: AsyncSession = Depends(get_session),
+):
+    # parse the comma-separated ids from the URL defensively
+    seat_ids: list[int] = []
+    for part in seats.split(","):
+        part = part.strip()
+        if part.isdigit():
+            seat_ids.append(int(part))
+    seat_ids = list(dict.fromkeys(seat_ids))  
+
+    if not seat_ids:
+        return RedirectResponse(url=f"/showtimes/{showtime_id}", status_code=303)
+
+    showtime = await session.scalar(
+        select(Showtime)
+        .where(Showtime.id == showtime_id)
+        .options(
+            selectinload(Showtime.movie),
+            selectinload(Showtime.auditorium),
+        )
+    )
+    if showtime is None:
+        raise HTTPException(status_code=404, detail="Showtime not found")
+
+    # load the chosen seats, but only those that really belong to this showtime
+    result = await session.execute(
+        select(Seat)
+        .where(Seat.id.in_(seat_ids), Seat.showtime_id == showtime_id)
+        .order_by(Seat.row_label, Seat.seat_number)
+    )
+    found = {s.id: s for s in result.scalars().all()}
+
+    # preserve the user's selection order; drop ids that don't belong here
+    chosen = [found[sid] for sid in seat_ids if sid in found]
+    if not chosen:
+        return RedirectResponse(url=f"/showtimes/{showtime_id}", status_code=303)
+
+    total = sum((s.price for s in chosen), Decimal("0"))
+
+    return templates.TemplateResponse(
+        request=request,
+        name="summary.html",
+        context={
+            "showtime": showtime,
+            "chosen_seats": chosen,
+            "total": total,
+            "seat_ids_csv": ",".join(str(s.id) for s in chosen),
+            "active_step": 3,
+        },
+    )
+
+@app.get("/reservations/{reservation_id}/payment", response_class=HTMLResponse)
+async def reservation_payment(
+    reservation_id: int,
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+):
+    result = await get_reservation_detail(session, reservation_id=reservation_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Reservation not found")
+    reservation, seats, order_id = result
+
+    # robust against reloads: route by current state
+    if reservation.status == ReservationStatus.confirmed:
+        return RedirectResponse(url=f"/reservations/{reservation_id}/success", status_code=303)
+    if reservation.status != ReservationStatus.held:
+        # cancelled or expired -> nothing to pay, back to the map
+        return RedirectResponse(url=f"/showtimes/{reservation.showtime_id}", status_code=303)
+
+    showtime = await session.scalar(
+        select(Showtime)
+        .where(Showtime.id == reservation.showtime_id)
+        .options(selectinload(Showtime.movie), selectinload(Showtime.auditorium))
+    )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="payment.html",
+        context={
+            "showtime": showtime,
+            "reservation": reservation,
+            "chosen_seats": seats,
+            "total": reservation.total_amount,
+            "active_step": 3,
+        },
+    )
+
+@app.get("/reservations/{reservation_id}/success", response_class=HTMLResponse)
+async def reservation_success(
+    reservation_id: int,
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+):
+    result = await get_reservation_detail(session, reservation_id=reservation_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Reservation not found")
+    reservation, seats, order_id = result
+
+    # only confirmed reservations have a success screen
+    if reservation.status != ReservationStatus.confirmed:
+        return RedirectResponse(url=f"/showtimes/{reservation.showtime_id}", status_code=303)
+
+    showtime = await session.scalar(
+        select(Showtime)
+        .where(Showtime.id == reservation.showtime_id)
+        .options(selectinload(Showtime.movie), selectinload(Showtime.auditorium))
+    )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="success.html",
+        context={
+            "showtime": showtime,
+            "reservation": reservation,
+            "chosen_seats": seats,
+            "total": reservation.total_amount,
+            "order_id": order_id,
+            "active_step": 3,
+        },
+    )
 
 
 @app.get("/health")
