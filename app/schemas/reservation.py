@@ -32,3 +32,35 @@ class ReservationRead(BaseModel):
     expires_at: datetime | None
     seats: list[ReservedSeat]
     total_amount: Decimal
+
+class OrderRead(BaseModel):
+    """Result of a successful payment confirmation."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    order_id: int
+    reservation_id: int
+    status: str
+    total_amount: Decimal
+
+class CancelRead(BaseModel):
+    """Result of a cancellation."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    reservation_id: int
+    status: str
+    released_seat_ids: list[int]
+
+
+class ReservationStatusRead(BaseModel):
+    """Current persisted state of a reservation (for status pages)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    status: str
+    total_amount: Decimal
+    expires_at: datetime | None
+    seats: list[ReservedSeat]
+    order_id: int | None

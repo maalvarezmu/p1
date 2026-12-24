@@ -76,6 +76,7 @@ templates = Jinja2Templates(directory="app/templates")
 app.include_router(movies.router, prefix="/api")
 app.include_router(seats.router, prefix="/api")
 app.include_router(reservations.router, prefix="/api")
+app.include_router(reservations.reservations_router, prefix="/api")  
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request, session: AsyncSession = Depends(get_session)):

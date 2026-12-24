@@ -21,6 +21,7 @@ from app.models import (
     Seat,
     SeatStatus,
     Showtime,
+    Order,
 )
 
 # How long a hold lasts before it can be reclaimed
@@ -40,6 +41,12 @@ class SeatsUnavailable(Exception):
 
 class ShowtimeNotSellable(Exception):
     """Raised when the showtime is missing or its sales window is closed."""
+
+class ReservationNotActionable(Exception):
+    """Raised when a reservation can't be confirmed/cancelled (wrong state or expired)."""
+
+class NotReservationOwner(Exception):
+    """Raised when a user tries to act on a reservation that isn't theirs."""
 
 
 async def hold_seats(
@@ -148,3 +155,127 @@ async def release_expired_holds(session: AsyncSession) -> int:
     await session.commit()
     return seat_result.rowcount or 0  # how many seats were freed this pass
 
+
+async def confirm_reservation(
+    session: AsyncSession,
+    *,
+    user_id: int,
+    reservation_id: int,
+) -> tuple[Order, Reservation]:
+    """Confirm payment: held -> confirmed, seats -> sold, create the Order.
+
+    Locks the reservation and its seats, revalidates under the lock (the
+    sweeper may be expiring this same reservation concurrently), then commits.
+    """
+
+    # lock the reservation row first
+    reservation = (
+        await session.execute(
+            select(Reservation).where(Reservation.id == reservation_id).with_for_update()
+        )
+    ).scalar_one_or_none()
+    if reservation is None:
+        raise ReservationNotActionable("Reservation not found")
+    if reservation.user_id != user_id:
+        raise NotReservationOwner("Not your reservation")
+    if reservation.status != ReservationStatus.held:
+        raise ReservationNotActionable(f"Reservation is {reservation.status.value}")
+    # expired in time even if the sweeper hasn't run yet
+    now = datetime.now(timezone.utc)
+    if reservation.expires_at is not None and reservation.expires_at < now:
+        raise ReservationNotActionable("Reservation has expired")
+
+    # lock the seats tied to this reservation, in stable order
+    seats = (
+        await session.execute(
+            select(Seat)
+            .join(ReservationSeat, ReservationSeat.seat_id == Seat.id)
+            .where(ReservationSeat.reservation_id == reservation_id)
+            .order_by(Seat.id)
+            .with_for_update()
+        )
+    ).scalars().all()
+
+    # seats must still be held by this user (sweeper could have freed them)
+    bad = [s.id for s in seats if s.status != SeatStatus.held or s.held_by_user_id != user_id]
+    if bad:
+        raise ReservationNotActionable("Some seats are no longer held")
+
+    # all good: sell the seats and record the order
+    reservation.status = ReservationStatus.confirmed
+    for seat in seats:
+        seat.status = SeatStatus.sold
+        seat.held_until = None  # sold seats have no hold deadline
+
+    order = Order(user_id=user_id, reservation_id=reservation_id)
+    session.add(order)
+    await session.flush()  # assign order.id
+
+    await session.commit()
+    return order, reservation
+
+async def cancel_reservation(
+    session: AsyncSession,
+    *,
+    user_id: int,
+    reservation_id: int,
+) -> tuple[Reservation, list[int]]:
+    """Cancel a held reservation: held -> cancelled, release its seats."""
+    reservation = (
+        await session.execute(
+            select(Reservation).where(Reservation.id == reservation_id).with_for_update()
+        )
+    ).scalar_one_or_none()
+    if reservation is None:
+        raise ReservationNotActionable("Reservation not found")
+    if reservation.user_id != user_id:
+        raise NotReservationOwner("Not your reservation")
+    if reservation.status != ReservationStatus.held:
+        raise ReservationNotActionable(f"Reservation is {reservation.status.value}")
+
+    seats = (
+        await session.execute(
+            select(Seat)
+            .join(ReservationSeat, ReservationSeat.seat_id == Seat.id)
+            .where(ReservationSeat.reservation_id == reservation_id)
+            .order_by(Seat.id)
+            .with_for_update()
+        )
+    ).scalars().all()
+
+    reservation.status = ReservationStatus.cancelled
+    released = []
+    for seat in seats:
+        # only release seats still held (don't touch ones already sold/freed)
+        if seat.status == SeatStatus.held:
+            seat.status = SeatStatus.available
+            seat.held_by_user_id = None
+            seat.held_until = None
+            released.append(seat.id)
+
+    await session.commit()
+    return reservation, released
+
+
+async def get_reservation_detail(
+    session: AsyncSession, *, reservation_id: int
+) -> tuple[Reservation, list[Seat], int | None] | None:
+    """Load a reservation with its seats and order id, or None if missing."""
+    reservation = await session.get(Reservation, reservation_id)
+    if reservation is None:
+        return None
+
+
+    seats = (
+        await session.execute(
+            select(Seat)
+            .join(ReservationSeat, ReservationSeat.seat_id == Seat.id)
+            .where(ReservationSeat.reservation_id == reservation_id)
+            .order_by(Seat.id)
+        )
+    ).scalars().all()
+
+    order = await session.scalar(
+        select(Order).where(Order.reservation_id == reservation_id)
+    )
+    return reservation, [seat for seat in seats], (order.id if order else None)
