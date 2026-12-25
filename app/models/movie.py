@@ -1,11 +1,10 @@
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import BigInteger, DateTime, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
-
-from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from app.models.movie_credit import MovieCredit

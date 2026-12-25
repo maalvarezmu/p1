@@ -1,14 +1,11 @@
 from datetime import datetime
 from decimal import Decimal
-
-from sqlalchemy import DateTime, ForeignKey, Numeric, func
-from sqlalchemy.orm import Mapped, mapped_column
-
-from app.models.base import Base
-
 from typing import TYPE_CHECKING
 
-from sqlalchemy.orm import relationship
+from sqlalchemy import DateTime, ForeignKey, Numeric, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.models.base import Base
 
 if TYPE_CHECKING:
     from app.models.auditorium import Auditorium

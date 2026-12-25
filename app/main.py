@@ -1,41 +1,38 @@
-from datetime import datetime, timezone
+import asyncio
+import contextlib
+import logging
 from collections import defaultdict
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select, text, or_, exists, func
+from sqlalchemy import exists, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-import asyncio
-import contextlib
-import logging
-from contextlib import asynccontextmanager
-
-from app.core.database import AsyncSessionLocal
+from app.core.config import settings
+from app.core.database import AsyncSessionLocal, get_session
+from app.models import (
+    Auditorium,
+    CreditType,
+    Genre,
+    Movie,
+    MovieCredit,
+    MovieGenre,
+    Person,
+    ReservationSeat,
+    ReservationStatus,
+    Seat,
+    Showtime,
+)
 from app.models.order import Order
 from app.models.reservation import Reservation
+from app.routers import movies, reservations, seats
 from app.services.reservation import get_reservation_detail, release_expired_holds
-
-from app.core.config import settings
-from app.core.database import get_session
-from app.models import (
-    Auditorium, 
-    Movie, 
-    Showtime, 
-    MovieCredit, 
-    MovieGenre, 
-    CreditType,
-    Seat,
-    ReservationStatus,
-    ReservationSeat,
-    Genre,
-    Person,
-)
-from app.routers import movies, seats, reservations
 
 logger = logging.getLogger("hold_sweeper")
 logger.setLevel(logging.INFO)
@@ -160,7 +157,7 @@ async def movie_detail(
     genre_names = [mg.genre.name for mg in movie.genres]
 
     # only sellable showtimes: sales window open right now
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     result = await session.execute(
         select(Showtime, Auditorium)
         .join(Auditorium, Auditorium.id == Showtime.auditorium_id)
@@ -319,7 +316,7 @@ async def reservation_payment(
     result = await get_reservation_detail(session, reservation_id=reservation_id)
     if result is None:
         raise HTTPException(status_code=404, detail="Reservation not found")
-    reservation, seats, order_id = result
+    reservation, seats, _order_id = result
 
     # robust against reloads: route by current state
     if reservation.status == ReservationStatus.confirmed:

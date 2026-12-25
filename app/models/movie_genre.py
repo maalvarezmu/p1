@@ -3,6 +3,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
 
+
 class MovieGenre(Base):
     __tablename__ = "movie_genres"
     __table_args__ = (

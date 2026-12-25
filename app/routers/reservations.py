@@ -1,17 +1,24 @@
-from fastapi import APIRouter, Depends, HTTPException, Header
+from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import JSONResponse
-
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
-from app.core.security import get_current_user
 from app.core.idempotency import get_stored_response, store_response
+from app.core.security import get_current_user
 from app.models import User
-
+from app.schemas.reservation import (
+    CancelRead,
+    OrderListRead,
+    OrderSummary,
+    ReservationCreate,
+    ReservationRead,
+    ReservationStatusRead,
+    ReservedSeat,
+)
 from app.services.reservation import (
-    SeatsUnavailable,
     NotReservationOwner,
     ReservationNotActionable,
+    SeatsUnavailable,
     ShowtimeNotSellable,
     cancel_reservation,
     confirm_reservation,
@@ -19,18 +26,6 @@ from app.services.reservation import (
     hold_seats,
     list_user_orders,
 )
-
-from app.schemas.reservation import (
-    CancelRead,
-    OrderRead,
-    ReservationCreate,
-    ReservationRead,
-    ReservationStatusRead,
-    ReservedSeat,
-    OrderSummary,
-    OrderListRead,
-)
-
 
 router = APIRouter(prefix="/showtimes", tags=["reservations"])
 
@@ -50,7 +45,7 @@ async def create_reservation(
         )
     except ShowtimeNotSellable as exc:
         await session.rollback()
-        raise HTTPException(status_code=403, detail=str(exc))
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except SeatsUnavailable as exc:
         await session.rollback()
         # 409 Conflict + the offending seat ids so the UI can redirect/highlight
@@ -58,7 +53,7 @@ async def create_reservation(
             status_code=409,
             detail={"message": "Some seats are no longer available",
                     "unavailable_seat_ids": exc.seat_ids},
-        )
+        ) from exc
 
     return ReservationRead(
         id=reservation.id,
@@ -97,10 +92,10 @@ async def confirm(
         )
     except NotReservationOwner as exc:
         await session.rollback()
-        raise HTTPException(status_code=403, detail=str(exc))
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ReservationNotActionable as exc:
         await session.rollback()
-        raise HTTPException(status_code=409, detail=str(exc))
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     body = {
         "order_id": order.id,
@@ -128,10 +123,10 @@ async def cancel(
         )
     except NotReservationOwner as exc:
         await session.rollback()
-        raise HTTPException(status_code=403, detail=str(exc))
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ReservationNotActionable as exc:
         await session.rollback()
-        raise HTTPException(status_code=409, detail=str(exc))
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     return CancelRead(
         reservation_id=reservation.id,

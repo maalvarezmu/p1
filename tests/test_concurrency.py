@@ -10,7 +10,7 @@ bounded in-flight concurrency, then asserts both the HTTP outcome and DB state.
 
 import asyncio
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 from sqlalchemy import delete, func, select
@@ -33,7 +33,7 @@ MAX_IN_FLIGHT = 50  # cap simultaneous connections
 
 async def _pick_target_and_users() -> tuple[int, int, list[int]]:
     """Find an open showtime + one of its seats, reset it cleanly, and list customer ids."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with AsyncSessionLocal() as session:
         showtime = await session.scalar(
             select(Showtime)

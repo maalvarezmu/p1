@@ -22,7 +22,7 @@ AsyncSessionLocal = async_sessionmaker(
     autoflush=False,
 )
 
-async def get_session() -> AsyncGenerator[AsyncSession, None]:
+async def get_session() -> AsyncGenerator[AsyncSession]:
     """FastAPI dependency: open a session per request and close it at the end."""
     async with AsyncSessionLocal() as session:
         yield session

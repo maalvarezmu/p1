@@ -2,10 +2,11 @@ import enum
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, Enum, ForeignKey, func, Numeric
+from sqlalchemy import DateTime, Enum, ForeignKey, Numeric, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
+
 
 class ReservationStatus(str, enum.Enum):
     held = "held"

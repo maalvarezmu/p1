@@ -5,6 +5,7 @@ from httpx import ASGITransport
 
 from app.main import app
 
+
 async def test_health_endpoint():
     transport = ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

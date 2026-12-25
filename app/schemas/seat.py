@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
 
+
 class SeatRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

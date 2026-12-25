@@ -3,6 +3,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
 
+
 class ReservationSeat(Base):
     __tablename__ = "reservation_seats"
     __table_args__ = (

@@ -5,7 +5,7 @@ Run with: uv run python -m scripts.seed
 
 import asyncio
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import httpx
@@ -25,10 +25,8 @@ from app.models import (
     Showtime,
     User,
 )
-
 from app.models.user import UserRole
 from app.services.seating import assign_seats
-
 
 TMDB_BASE_URL = "https://api.themoviedb.org/3"
 
@@ -255,7 +253,7 @@ async def seed_showtimes() -> None:
             print("Showtimes seeded: 0 inserted, already present.")
             return
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         today = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
         created = 0

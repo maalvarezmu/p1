@@ -1,5 +1,6 @@
 from pydantic import BaseModel, ConfigDict
 
+
 class MovieRead(BaseModel):
     # allow building this schema straight from a SQLAlchemy Movie object
     model_config = ConfigDict(from_attributes=True)

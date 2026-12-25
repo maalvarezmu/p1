@@ -15,6 +15,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
 
+
 class SeatStatus(str, enum.Enum):
     available = "available"
     held = "held"

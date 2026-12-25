@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+
 class ReservationCreate(BaseModel):
     """Payload to hold a set of seats within one showtime."""
 

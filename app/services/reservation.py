@@ -5,24 +5,23 @@ All requested seats are locked in a stable id order (deadlock avoidance),
 the whole set is validated, and only then are they held together.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-
 from typing import Any, cast
-from sqlalchemy.engine import CursorResult
 
-from sqlalchemy import select, update, func
+from sqlalchemy import func, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models import (
+    Order,
     Reservation,
     ReservationSeat,
     ReservationStatus,
     Seat,
     SeatStatus,
     Showtime,
-    Order,
 )
 
 # How long a hold lasts before it can be reclaimed
@@ -62,7 +61,7 @@ async def hold_seats(
     if not requested_ids:
         raise SeatsUnavailable([])
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     # 1. Showtime must exist and be inside its sales window
     showtime = await session.get(Showtime, showtime_id)
@@ -182,7 +181,7 @@ async def confirm_reservation(
     if reservation.status != ReservationStatus.held:
         raise ReservationNotActionable(f"Reservation is {reservation.status.value}")
     # expired in time even if the sweeper hasn't run yet
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     if reservation.expires_at is not None and reservation.expires_at < now:
         raise ReservationNotActionable("Reservation has expired")
 
