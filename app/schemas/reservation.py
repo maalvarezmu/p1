@@ -64,3 +64,22 @@ class ReservationStatusRead(BaseModel):
     expires_at: datetime | None
     seats: list[ReservedSeat]
     order_id: int | None
+
+class OrderSummary(BaseModel):
+    """One order in the user's history, with its showtime and seats."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    order_id: int
+    reservation_id: int
+    created_at: datetime
+    movie_title: str
+    auditorium_name: str
+    starts_at: datetime
+    total_amount: Decimal
+    seats: list[ReservedSeat]
+
+class OrderListRead(BaseModel):
+    """A user's orders, newest first."""
+
+    orders: list[OrderSummary]

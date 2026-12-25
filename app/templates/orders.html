@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}My Orders{% endblock %}
+
+{% block content %}
+<h1 class="page-title">My Orders</h1>
+<p class="orders-scope">Showing orders for demo user #{{ demo_user_id }}</p>
+
+{% if orders %}
+<ul class="orders-list">
+    {% for o in orders %}
+    <li class="order-card">
+        <div class="order-card__head">
+            <strong class="order-card__movie">{{ o.movie.title }}</strong>
+            <span class="order-card__id">Order #{{ o.order_id }}</span>
+        </div>
+
+        <div class="order-card__meta">
+            {{ o.auditorium.name }} Auditorium &middot;
+            {{ o.showtime.starts_at.strftime("%a %d %b, %H:%M") }}
+            &middot; booked {{ o.created_at.strftime("%d %b %Y") }}
+        </div>
+
+        <div class="order-card__seats">
+            {% for seat in o.seats %}
+            <span class="seat-chip">
+                <i class="dot dot--{{ seat.price_tier.value }}"></i>
+                {{ seat.row_label }}{{ seat.seat_number }}
+            </span>
+            {% endfor %}
+        </div>
+
+        <div class="order-card__foot">
+            <span class="order-card__total">{{ "{:,.0f}".format(o.total) }} COP</span>
+            <a href="/reservations/{{ o.reservation_id }}/success" class="order-card__link">
+                View ticket &rarr;
+            </a>
+        </div>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p class="empty-state">No orders yet. Book a seat to see it here.</p>
+{% endif %}
+{% endblock %}

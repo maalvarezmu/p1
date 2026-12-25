@@ -5,6 +5,21 @@
 {% block content %}
 <h1 class="page-title">Now Showing</h1>
 
+<form class="search-bar" method="get" action="/" role="search">
+    <input
+        type="search"
+        name="q"
+        value="{{ query or '' }}"
+        placeholder="Search by title, genre, director or cast"
+        aria-label="Search movies"
+        autocomplete="off"
+    >
+    <button type="submit">Search</button>
+    {% if query %}
+    <a href="/" class="search-clear">Clear</a>
+    {% endif %}
+</form>
+
 {% if movies %}
 <div class="movie-grid">
     {% for movie in movies %}
@@ -29,6 +44,8 @@
     </a>
     {% endfor %}
 </div>
+{% elif query %}
+<p class="empty-state">No movies match &ldquo;{{ query }}&rdquo;.</p>
 {% else %}
 <p class="empty-state">No movies yet. Run the seed script.</p>
 {% endif %}

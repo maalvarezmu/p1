@@ -17,6 +17,7 @@ from app.services.reservation import (
     confirm_reservation,
     get_reservation_detail,
     hold_seats,
+    list_user_orders,
 )
 
 from app.schemas.reservation import (
@@ -26,6 +27,8 @@ from app.schemas.reservation import (
     ReservationRead,
     ReservationStatusRead,
     ReservedSeat,
+    OrderSummary,
+    OrderListRead,
 )
 
 
@@ -136,6 +139,37 @@ async def cancel(
         released_seat_ids=released,
     )
 
+@reservations_router.get("/orders", response_model=OrderListRead)
+async def list_orders(
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """List the authenticated user's orders, newest first."""
+    rows = await list_user_orders(session, user_id=user.id)
+    return OrderListRead(
+        orders=[
+            OrderSummary(
+                order_id=order.id,
+                reservation_id=reservation.id,
+                created_at=order.created_at,
+                movie_title=showtime.movie.title,
+                auditorium_name=showtime.auditorium.name,
+                starts_at=showtime.starts_at,
+                total_amount=reservation.total_amount,
+                seats=[
+                    ReservedSeat(
+                        id=s.id,
+                        row_label=s.row_label,
+                        seat_number=s.seat_number,
+                        price=s.price,
+                    )
+                    for s in seats
+                ],
+            )
+            for order, reservation, showtime, seats in rows
+        ]
+    )
+
 
 @reservations_router.get("/{reservation_id}", response_model=ReservationStatusRead)
 async def get_reservation(
@@ -164,3 +198,4 @@ async def get_reservation(
         ],
         order_id=order_id,
     )
+

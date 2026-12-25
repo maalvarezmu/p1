@@ -1,15 +1,15 @@
 :root {
-    --bg: #0a0a0b;
-    --surface: #1a1a1d;
-    --text: #f0f0f0;
-    --text-muted: #9a9a9a;
-    --accent: #e11d2a;
-    --border: #2a2a2e;
+    --bg: #111318;
+    --surface: #1C1F26;
+    --text: #F4F1EA;
+    --text-muted: #A1A5B0;
+    --accent: #E76F51;
+    --border: #30343D;
 
-    --tier-premium: #e5b53f;
-    --tier-standard: #a78bfa;
-    --tier-economy: #38bdf8;
-    --seat-taken: #3a3a3e;
+    --tier-premium: #E9B44C;
+    --tier-standard: #C77D9B;
+    --tier-economy: #79A9C2;
+    --seat-taken: #414550;
 }
 
 * {
@@ -27,7 +27,7 @@ body {
 
 .site-header {
     border-bottom: 1px solid var(--border);
-    background: linear-gradient(to bottom, #141417, var(--bg));
+    background: linear-gradient(to bottom, #151820, var(--bg));
     position: sticky;
     top: 0;
     z-index: 10;
@@ -111,6 +111,7 @@ body {
     font-size: 1.75rem;
     font-weight: 700;
     margin-bottom: 28px;
+    margin-top: 12px;
 }
 
 .movie-grid {
@@ -301,7 +302,7 @@ body {
 .movie-sidebar__field p {
     font-size: 0.88rem;
     line-height: 1.5;
-    color: #d5d5d5;
+    color: #C5C8D0;
 }
 
 .tag-list {
@@ -340,11 +341,11 @@ body {
     border: 1px solid var(--border);
     transition: all 0.15s ease;
 }
-.date-chip:hover { color: var(--text); border-color: #444; }
+.date-chip:hover { color: var(--text); border-color: #454B58; }
 .date-chip--active {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: #F4F1EA;
 }
 .date-chip__dow { font-size: 0.7rem; text-transform: uppercase; }
 .date-chip__day { font-size: 1.3rem; font-weight: 700; line-height: 1.1; }
@@ -392,14 +393,14 @@ body {
 .btn {
     display: inline-block;
     background: var(--accent);
-    color: #fff;
+    color: #F4F1EA;
     text-decoration: none;
     padding: 9px 16px;
     border-radius: 7px;
     font-size: 0.88rem;
     font-weight: 600;
 }
-.btn:hover { background: #c2151f; }
+.btn:hover { background: #D45F45; }
 
 .sold-closed {
     color: var(--text-muted);
@@ -424,8 +425,8 @@ body {
 .seatmap__sub { color: var(--text-muted); margin-bottom: 28px; }
 
 .screen {
-    background: linear-gradient(to bottom, #3a3a42, transparent);
-    border-top: 3px solid #8a8a95;
+    background: linear-gradient(to bottom, #343945, transparent);
+    border-top: 3px solid #737B8B;
     border-radius: 50% 50% 0 0 / 18px 18px 0 0;
     padding: 8px 0 20px;
     margin: 0 auto 32px;
@@ -516,7 +517,7 @@ body {
 .seat--standard { background: var(--tier-standard); }
 .seat--economy  { background: var(--tier-economy); }
 .seat--taken    { background: var(--seat-taken); cursor: not-allowed; }
-.seat--selected { outline: 2px solid #fff; outline-offset: 1px; }
+.seat--selected { outline: 2px solid #F4F1EA; outline-offset: 1px; }
 
 .legend {
     display: flex;
@@ -537,7 +538,7 @@ body {
 
 /* ---- seat selection ---- */
 .seat--selected {
-    outline: 3px solid #fff;
+    outline: 3px solid #F4F1EA;
     outline-offset: 1px;
     transform: translateY(-2px);
 }
@@ -643,7 +644,7 @@ body {
 .notice--error {
     background: rgba(225, 29, 42, 0.12);
     border: 1px solid var(--accent);
-    color: #ffb3b8;
+    color: #F0A49B;
 }
 
 /* ---- payment screen ---- */
@@ -675,8 +676,8 @@ body {
     height: 64px;
     margin: 0 auto 18px;
     border-radius: 50%;
-    background: #1f7a3f;
-    color: #fff;
+    background: #347A62;
+    color: #F4F1EA;
     font-size: 2rem;
     line-height: 64px;
 }
@@ -693,7 +694,141 @@ body {
 .success__movie { margin-bottom: 16px; line-height: 1.5; }
 
 .notice--info {
-    background: rgba(167, 139, 250, 0.12);
+    background: rgba(250, 139, 139, 0.12);
     border: 1px solid var(--tier-standard);
-    color: #c7b8ff;
+    color: #D8A6A6;
+}
+
+/* ---- search bar on the home page ---- */
+.search-bar {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0 0 1.5rem;
+}
+
+.search-bar input[type="search"] {
+    flex: 1;
+    max-width: 480px;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid #454B58;
+    border-radius: 8px;
+    font-size: 1rem;
+    background: var(--border);
+    color: var(--text);
+}
+
+.search-bar button {
+    padding: 0.6rem 1.1rem;
+    border: none;
+    border-radius: 8px;
+    background: #E76F51;
+    color: #F4F1EA;
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+.search-bar button:hover {
+    background: #D45F45;
+}
+
+.search-bar .search-clear {
+    color: #888;
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+
+a.tag {
+    text-decoration: none;
+    cursor: pointer;
+}
+
+a.tag:hover {
+    filter: brightness(0.92);
+}
+
+/* ---- my orders page ---- */
+.orders-scope {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    margin: -0.5rem 0 1.5rem;
+}
+
+.orders-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 1rem;
+}
+
+.order-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    background: var(--surface); 
+}
+
+.order-card__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+}
+
+.order-card__movie {
+    font-size: 1.1rem;
+}
+
+.order-card__id {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.order-card__meta {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    margin: 0.35rem 0 0.75rem;
+}
+
+.order-card__seats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0.9rem;
+}
+
+.seat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 999px;
+    font-size: 0.85rem;
+}
+
+.order-card__foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid var(--border);
+    padding-top: 0.75rem;
+}
+
+
+.order-card__link {
+    text-decoration: none;
+    color: var(--accent);
+    font-size: 0.9rem;
+}
+
+.order-card__link:hover {
+    color: #F08A70;
+}
+
+.order-card__total {
+    font-weight: 600;
 }

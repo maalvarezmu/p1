@@ -25,7 +25,7 @@
                     {% if genre_names %}
                     <div class="tag-list">
                         {% for g in genre_names %}
-                        <span class="tag">{{ g }}</span>
+                        <a class="tag" href="/?q={{ g | urlencode }}">{{ g }}</a>
                         {% endfor %}
                     </div>
                     {% endif %}

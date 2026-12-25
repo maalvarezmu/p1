@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select, text
+from sqlalchemy import select, text, or_, exists, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -16,6 +16,8 @@ import logging
 from contextlib import asynccontextmanager
 
 from app.core.database import AsyncSessionLocal
+from app.models.order import Order
+from app.models.reservation import Reservation
 from app.services.reservation import get_reservation_detail, release_expired_holds
 
 from app.core.config import settings
@@ -29,6 +31,9 @@ from app.models import (
     CreditType,
     Seat,
     ReservationStatus,
+    ReservationSeat,
+    Genre,
+    Person,
 )
 from app.routers import movies, seats, reservations
 
@@ -45,6 +50,9 @@ logger.propagate = False
 
 # how often the background sweeper runs, in seconds
 SWEEP_INTERVAL_SECONDS = 30
+
+# Hardcoded demo user
+DEMO_USER_ID = 2
 
 async def _sweep_expired_holds_loop() -> None:
     """Background loop: periodically release expired holds."""
@@ -81,13 +89,44 @@ app.include_router(reservations.router, prefix="/api")
 app.include_router(reservations.reservations_router, prefix="/api")  
 
 @app.get("/", response_class=HTMLResponse)
-async def home(request: Request, session: AsyncSession = Depends(get_session)):
-    result = await session.execute(select(Movie).order_by(Movie.title))
+async def home(
+    request: Request,
+    q: str | None = None,
+    session: AsyncSession = Depends(get_session),
+):
+    stmt = select(Movie).order_by(Movie.title)
+
+    # Optional search: match movies whose title, one of their genres, or one
+    # of their credited people contains the query (case-insensitive).
+    term = (q or "").strip()
+    if term:
+        pattern = f"%{term}%"
+
+        genre_match = (
+            select(MovieGenre.id)
+            .join(Genre, Genre.id == MovieGenre.genre_id)
+            .where(MovieGenre.movie_id == Movie.id, Genre.name.ilike(pattern))
+        )
+        person_match = (
+            select(MovieCredit.id)
+            .join(Person, Person.id == MovieCredit.person_id)
+            .where(MovieCredit.movie_id == Movie.id, Person.name.ilike(pattern))
+        )
+
+        stmt = stmt.where(
+            or_(
+                Movie.title.ilike(pattern),
+                exists(genre_match),
+                exists(person_match),
+            )
+        )
+
+    result = await session.execute(stmt)
     movies_list = result.scalars().all()
     return templates.TemplateResponse(
         request=request,
         name="movies.html",
-        context={"movies": movies_list},
+        context={"movies": movies_list, "query": term},
     )
 
 
@@ -341,6 +380,59 @@ async def reservation_success(
         },
     )
 
+@app.get("/orders", response_class=HTMLResponse)
+async def my_orders(
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+):
+    #   1. orders joined to reservation + showtime + movie + auditorium
+    rows = (
+        await session.execute(
+            select(Order, Reservation, Showtime, Movie, Auditorium)
+            .join(Reservation, Reservation.id == Order.reservation_id)
+            .join(Showtime, Showtime.id == Reservation.showtime_id)
+            .join(Movie, Movie.id == Showtime.movie_id)
+            .join(Auditorium, Auditorium.id == Showtime.auditorium_id)
+            .where(Order.user_id == DEMO_USER_ID)
+            .order_by(Order.created_at.desc())
+        )
+    ).all()
+
+    reservation_ids = [reservation.id for _, reservation, _, _, _ in rows]
+
+    #   2. every seat for those reservations in one shot
+    seats_by_reservation: dict[int, list[Seat]] = {rid: [] for rid in reservation_ids}
+    if reservation_ids:
+        seat_rows = (
+            await session.execute(
+                select(ReservationSeat.reservation_id, Seat)
+                .join(Seat, Seat.id == ReservationSeat.seat_id)
+                .where(ReservationSeat.reservation_id.in_(reservation_ids))
+                .order_by(Seat.row_label, Seat.seat_number)
+            )
+        ).all()
+        for reservation_id, seat in seat_rows:
+            seats_by_reservation[reservation_id].append(seat)
+
+    order_views = [
+        {
+            "order_id": order.id,
+            "created_at": order.created_at,
+            "showtime": showtime,
+            "movie": movie,
+            "auditorium": auditorium,
+            "seats": seats_by_reservation.get(reservation.id, []),
+            "total": reservation.total_amount,
+            "reservation_id": reservation.id,
+        }
+        for order, reservation, showtime, movie, auditorium in rows
+    ]
+
+    return templates.TemplateResponse(
+        request=request,
+        name="orders.html",
+        context={"orders": order_views, "demo_user_id": DEMO_USER_ID},
+    )
 
 @app.get("/health")
 def health_check():

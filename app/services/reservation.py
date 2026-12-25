@@ -13,6 +13,7 @@ from sqlalchemy.engine import CursorResult
 
 from sqlalchemy import select, update, func
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models import (
     Reservation,
@@ -279,3 +280,41 @@ async def get_reservation_detail(
         select(Order).where(Order.reservation_id == reservation_id)
     )
     return reservation, [seat for seat in seats], (order.id if order else None)
+
+async def list_user_orders(
+    session: AsyncSession, *, user_id: int
+) -> list[tuple[Order, Reservation, Showtime, list[Seat]]]:
+    """Return a user's orders (newest first) with reservation, showtime and seats."""
+    rows = (
+        await session.execute(
+            select(Order, Reservation, Showtime)
+            .join(Reservation, Reservation.id == Order.reservation_id)
+            .join(Showtime, Showtime.id == Reservation.showtime_id)
+            .where(Order.user_id == user_id)
+            .order_by(Order.created_at.desc())
+            .options(
+                selectinload(Showtime.movie),
+                selectinload(Showtime.auditorium),
+            )
+        )
+    ).all()
+
+    reservation_ids = [reservation.id for _, reservation, _ in rows]
+
+    seats_by_reservation: dict[int, list[Seat]] = {rid: [] for rid in reservation_ids}
+    if reservation_ids:
+        seat_rows = (
+            await session.execute(
+                select(ReservationSeat.reservation_id, Seat)
+                .join(Seat, Seat.id == ReservationSeat.seat_id)
+                .where(ReservationSeat.reservation_id.in_(reservation_ids))
+                .order_by(Seat.row_label, Seat.seat_number)
+            )
+        ).all()
+        for reservation_id, seat in seat_rows:
+            seats_by_reservation[reservation_id].append(seat)
+
+    return [
+        (order, reservation, showtime, seats_by_reservation.get(reservation.id, []))
+        for order, reservation, showtime in rows
+    ]
