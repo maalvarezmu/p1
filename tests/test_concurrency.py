@@ -13,6 +13,7 @@ from collections import Counter
 from datetime import UTC, datetime
 
 import httpx
+import pytest
 from sqlalchemy import delete, func, select
 
 from app.core.database import AsyncSessionLocal
@@ -84,7 +85,7 @@ async def _pick_target_and_users() -> tuple[int, int, list[int]]:
 
         return showtime.id, seat.id, list(customer_ids)
 
-
+@pytest.mark.e2e
 async def test_thousand_requests_one_winner() -> None:
     showtime_id, seat_id, customer_ids = await _pick_target_and_users()
 

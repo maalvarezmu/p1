@@ -30,6 +30,9 @@ dev = [
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+markers = [
+    "e2e: end-to-end test requiring a running server and seeded dev DB (excluded from CI)",
+]
 
 [tool.ruff]
 target-version = "py313"

@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    # Service containers reachable at localhost on the mapped ports.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: seat_user
+          POSTGRES_PASSWORD: seat_pass_ci
+          POSTGRES_DB: seat_reservation
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U seat_user -d seat_reservation"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # pydantic-settings reads these from the process env (no .env in CI).
+      DATABASE_URL: postgresql+psycopg://seat_user:seat_pass_ci@localhost:5432/seat_reservation
+      TEST_DATABASE_URL: postgresql+psycopg://seat_user:seat_pass_ci@localhost:5432/seat_reservation_test
+      REDIS_URL: redis://localhost:6379/0
+      # Not used in tests, but settings expects the field to exist.
+      TMDB_ACCESS_TOKEN: unused-in-ci
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Python
+        run: uv python install 3.13
+
+      - name: Install dependencies (incl. dev group)
+        run: uv sync --all-groups
+
+      - name: Create the test database
+        env:
+          PGPASSWORD: seat_pass_ci
+        run: |
+          psql -h localhost -U seat_user -d seat_reservation \
+            -c "CREATE DATABASE seat_reservation_test;"
+
+      - name: Verify migrations apply cleanly
+        run: uv run alembic upgrade head
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Run tests (excluding e2e)
+        run: uv run pytest -m "not e2e" -v

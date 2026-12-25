@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     debug: bool = False
 
     database_url: str = ""
+    test_database_url: str = ""
     tmdb_access_token: str = ""
     redis_url: str = "redis://localhost:6379/0"
 

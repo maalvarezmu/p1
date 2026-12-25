@@ -1,0 +1,71 @@
+k6 run k6/load_test.js
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: k6/load_test.js
+        output: -
+
+     scenarios: (100.00%) 2 scenarios, 100 max VUs, 2m0s max duration (incl. graceful stop):
+              * read_load: Up to 50 looping VUs for 55s over 3 stages (gracefulRampDown: 5s, exec: readScenario, gracefulStop: 30s)
+              * contention: 1 iterations for each of 100 VUs (maxDuration: 30s, exec: contentionScenario, startTime: 1m0s, gracefulStop: 30s)
+
+INFO[0000] setup: using showtime 125, seat 16528 (movie 1)  source=console
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{scenario:read_load}
+    ✓ 'p(95)<800' p(95)=438.67ms
+    ✓ 'p(99)<1200' p(99)=504.94ms
+
+    http_req_failed{scenario:read_load}
+    ✓ 'rate<0.01' rate=0.00%
+
+    reservation_wins
+    ✓ 'count<=1' count=1
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 201     3.277214/s
+    checks_succeeded...: 100.00% 201 out of 201
+    checks_failed......: 0.00%   0 out of 201
+
+    ✓ movies listed
+    ✓ no server error
+    ✓ won or lost cleanly
+
+    CUSTOM
+    reservation_losses.............: 99     1.61415/s
+    reservation_wins...............: 1      0.016305/s
+
+    HTTP
+    http_req_duration..............: avg=308.16ms min=7.56ms  med=354.41ms max=1.26s    p(90)=420.39ms p(95)=447.67ms
+      { expected_response:true }...: avg=301.15ms min=7.56ms  med=353.43ms max=973.92ms p(90)=416.87ms p(95)=438.65ms
+      { scenario:read_load }.......: avg=301.3ms  min=7.56ms  med=353.47ms max=973.92ms p(90)=416.88ms p(95)=438.67ms
+    http_req_failed................: 1.37%  99 out of 7195
+      { scenario:read_load }.......: 0.00%  0 out of 7092
+    http_reqs......................: 7195   117.311216/s
+
+    EXECUTION
+    iteration_duration.............: avg=900.45ms min=33.25ms med=1.09s    max=1.9s     p(90)=1.2s     p(95)=1.24s   
+    iterations.....................: 2464   40.174404/s
+    vus............................: 42     min=0          max=50 
+    vus_max........................: 100    min=100        max=100
+
+    NETWORK
+    data_received..................: 42 MB  678 kB/s
+    data_sent......................: 645 kB 11 kB/s
+
+
+
+
+running (1m01.3s), 000/100 VUs, 2464 complete and 0 interrupted iterations
+read_load  ✓ [======================================] 00/50 VUs  55s       
+contention ✓ [======================================] 100 VUs    01.3s/30s  100/100 iters, 1 per VU
